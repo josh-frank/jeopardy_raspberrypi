@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Jeopardy! — Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #0b1db5;
+    --blue-dark: #060d6e;
+    --gold: #f5c518;
+    --gold-dark: #c9a000;
+    --green: #27ae60;
+    --red: #e74c3c;
+    --white: #fff;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width:100%; height:100%; overflow:hidden;
+    background: radial-gradient(ellipse at top, #0d1fa8 0%, #03094a 100%);
+    font-family: 'Oswald', sans-serif;
+    color: var(--white);
+    touch-action: manipulation;
+  }
+
+  /* ── Screens ── */
+  .screen { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; }
+  .screen.active { display:flex; }
+
+  /* ── Join Screen ── */
+  #join-screen h1 {
+    font-family: 'Anton', sans-serif;
+    font-size: clamp(3rem, 15vw, 5rem);
+    color: var(--gold);
+    text-shadow: 0 0 40px rgba(245,197,24,0.5), 3px 3px 0 #6b5200;
+    letter-spacing: 0.06em;
+    margin-bottom: 12px;
+  }
+  #join-screen p {
+    font-size: 1.1rem; color: #9bb; letter-spacing: 0.08em;
+    text-transform: uppercase; margin-bottom: 40px;
+  }
+  #name-input {
+    width: 100%; max-width: 320px;
+    padding: 16px 20px;
+    font-family: 'Oswald', sans-serif; font-size: 1.4rem; font-weight: 600;
+    background: rgba(255,255,255,0.1);
+    border: 2px solid rgba(255,255,255,0.3);
+    border-radius: 12px; color: #fff; outline: none;
+    text-align: center; letter-spacing: 0.05em;
+    transition: border-color 0.2s;
+  }
+  #name-input:focus { border-color: var(--gold); }
+  #name-input::placeholder { color: rgba(255,255,255,0.3); }
+  #join-btn {
+    margin-top: 20px;
+    width: 100%; max-width: 320px;
+    padding: 18px;
+    font-family: 'Anton', sans-serif; font-size: 1.5rem; letter-spacing: 0.08em;
+    background: var(--gold); color: #000;
+    border: none; border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(245,197,24,0.4);
+    transition: transform 0.1s, box-shadow 0.2s;
+  }
+  #join-btn:active { transform: scale(0.97); box-shadow: 0 2px 10px rgba(245,197,24,0.3); }
+
+  /* ── Waiting Screen ── */
+  #wait-screen { gap: 20px; }
+  #wait-screen .player-badge {
+    font-family: 'Anton', sans-serif; font-size: 2rem;
+    padding: 14px 36px; border-radius: 50px;
+    letter-spacing: 0.05em;
+  }
+  #wait-title { font-family:'Anton',sans-serif; font-size:2.5rem; color:var(--gold); letter-spacing:0.06em; }
+  #wait-msg { color: #9bb; letter-spacing:0.08em; text-transform:uppercase; font-size:0.9rem; }
+  #wait-score { font-family:'Anton',sans-serif; font-size:3.5rem; }
+  #wait-score.negative { color: var(--red); }
+
+  /* ── Buzz Screen ── */
+  #buzz-screen { background: radial-gradient(ellipse at center, #0a2080 0%, #03094a 100%); gap:20px; }
+  #buzz-category { font-size:0.85rem; letter-spacing:0.15em; text-transform:uppercase; color:#9bb; }
+  #buzz-value { font-family:'Anton',sans-serif; font-size:clamp(2rem,10vw,3.5rem); color:var(--gold); }
+  #buzz-question {
+    font-size: clamp(1rem, 4vw, 1.5rem); font-weight:600;
+    line-height:1.4; max-width:360px; min-height:60px;
+    display:flex; align-items:center; justify-content:center;
+    transition: opacity 0.3s;
+  }
+  #buzz-question.hidden { opacity: 0; }
+  #buzz-btn {
+    width: min(80vw, 300px); height: min(80vw, 300px);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #3d5afe, #0b1db5);
+    border: 6px solid rgba(255,255,255,0.3);
+    box-shadow: 0 0 40px rgba(61,90,254,0.6), inset 0 2px 0 rgba(255,255,255,0.2);
+    font-family: 'Anton', sans-serif; font-size: clamp(2rem,10vw,3.5rem);
+    color: #fff; letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.15s;
+    display: flex; align-items:center; justify-content:center;
+    flex-direction: column; gap: 4px;
+    -webkit-user-select: none;
+  }
+  #buzz-btn:active, #buzz-btn.pressed {
+    transform: scale(0.93);
+    box-shadow: 0 0 20px rgba(61,90,254,0.4);
+  }
+  #buzz-btn.buzzed {
+    background: radial-gradient(circle at 35% 35%, #f5c518, #c9a000);
+    box-shadow: 0 0 60px rgba(245,197,24,0.8), inset 0 2px 0 rgba(255,255,255,0.3);
+    animation: buzz-pulse 0.6s ease;
+  }
+  @keyframes buzz-pulse {
+    0%   { transform:scale(1); }
+    30%  { transform:scale(1.08); }
+    60%  { transform:scale(0.97); }
+    100% { transform:scale(1); }
+  }
+  #buzz-btn.buzzed .buzz-label { color: #000; }
+  .buzz-label { pointer-events:none; }
+  .buzz-icon  { font-size:1.4em; pointer-events:none; }
+
+  /* ── Judging Screen ── */
+  #judge-screen { gap: 16px; }
+  #judge-msg { font-size:1.4rem; font-weight:600; letter-spacing:0.05em; }
+  .judge-question {
+    font-size:clamp(1rem,4vw,1.3rem); font-weight:600;
+    line-height:1.4; max-width:360px; color:#ccc;
+  }
+  #judge-answer {
+    font-family:'Anton',sans-serif;
+    font-size:clamp(1.5rem,7vw,2.5rem);
+    color:var(--gold); letter-spacing:0.04em;
+    opacity:0; transition:opacity 0.5s;
+    min-height:50px;
+  }
+  #judge-answer.show { opacity:1; }
+  #judge-result {
+    font-family:'Anton',sans-serif; font-size:3rem; letter-spacing:0.05em;
+    margin-top:12px; opacity:0; transition:opacity 0.5s;
+  }
+  #judge-result.correct { color: var(--green); opacity:1; }
+  #judge-result.wrong   { color: var(--red);   opacity:1; }
+
+  /* ── Connection status ── */
+  #conn-badge {
+    position:fixed; top:12px; right:12px;
+    width:10px; height:10px; border-radius:50%;
+    background: #e74c3c;
+    transition: background 0.3s;
+    z-index:999;
+  }
+  #conn-badge.connected { background: #2ecc71; }
+
+  /* ── Answer reveal ── */
+  #answer-reveal {
+    font-family:'Anton',sans-serif;
+    font-size:clamp(1.2rem,5vw,2rem); color:var(--gold);
+    letter-spacing:0.04em; opacity:0;
+    transition:opacity 0.5s; min-height:40px;
+  }
+  #answer-reveal.show { opacity:1; }
+</style>
+</head>
+<body>
+
+<div id="conn-badge"></div>
+
+<!-- Join -->
+<div id="join-screen" class="screen active">
+  <h1>JEOPARDY!</h1>
+  <p>Enter your name to play</p>
+  <input id="name-input" type="text" placeholder="Your name" maxlength="20" autocomplete="off" autocorrect="off" spellcheck="false">
+  <button id="join-btn">JOIN GAME</button>
+</div>
+
+<!-- Waiting / Score display -->
+<div id="wait-screen" class="screen">
+  <div id="wait-title">JEOPARDY!</div>
+  <div class="player-badge" id="wait-badge">You</div>
+  <div id="wait-score">$0</div>
+  <div id="wait-msg">Waiting for game...</div>
+</div>
+
+<!-- Buzz in -->
+<div id="buzz-screen" class="screen">
+  <div id="buzz-category"></div>
+  <div id="buzz-value"></div>
+  <div id="buzz-question"></div>
+  <button id="buzz-btn" ontouchstart="doBuzz()" onmousedown="doBuzz()">
+    <span class="buzz-icon">⚡</span>
+    <span class="buzz-label">BUZZ!</span>
+  </button>
+  <div id="answer-reveal"></div>
+</div>
+
+<!-- Being judged -->
+<div id="judge-screen" class="screen">
+  <div id="judge-msg">🎙️ Answer out loud!</div>
+  <div class="judge-question" id="judge-q"></div>
+  <div id="judge-answer"></div>
+  <div id="judge-result"></div>
+</div>
+
+<script>
+const WS_URL = `ws://${location.host}/ws`;
+let ws, state = null, myId = null, myColor = null, hasBuzzed = false;
+
+function connect() {
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => document.getElementById('conn-badge').classList.add('connected');
+  ws.onclose = () => { document.getElementById('conn-badge').classList.remove('connected'); setTimeout(connect, 2000); };
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'role' && msg.role === 'player') {
+      myId = msg.playerId; myColor = msg.color;
+      updateWaitScreen();
+    }
+    if (msg.type === 'state') { state = msg.state; render(); }
+  };
+}
+
+document.getElementById('join-btn').addEventListener('click', joinGame);
+document.getElementById('name-input').addEventListener('keydown', e => { if (e.key==='Enter') joinGame(); });
+
+function joinGame() {
+  const name = document.getElementById('name-input').value.trim();
+  if (!name) return;
+  ws.send(JSON.stringify({ type: 'join-player', name }));
+  showScreen('wait-screen');
+}
+
+function updateWaitScreen() {
+  if (!myId || !myColor) return;
+  const badge = document.getElementById('wait-badge');
+  badge.style.background = myColor;
+  if (state && state.players[myId]) badge.textContent = state.players[myId].name;
+}
+
+function doBuzz() {
+  if (!myId || hasBuzzed) return;
+  if (!state || state.phase !== 'question') return;
+  hasBuzzed = true;
+  ws.send(JSON.stringify({ type: 'buzz' }));
+  const btn = document.getElementById('buzz-btn');
+  btn.classList.add('buzzed');
+  btn.querySelector('.buzz-label').textContent = 'BUZZED!';
+  btn.querySelector('.buzz-icon').textContent = '🔔';
+}
+
+function render() {
+  if (!state || !myId) return;
+  const { phase, players, activeQuestion, currentJudging, buzzOrder, categories } = state;
+  const me = players[myId];
+
+  // Update wait screen score
+  if (me) {
+    const scoreEl = document.getElementById('wait-score');
+    scoreEl.textContent = `${me.score < 0 ? '-' : ''}$${Math.abs(me.score).toLocaleString()}`;
+    scoreEl.className = me.score < 0 ? 'negative' : '';
+    updateWaitScreen();
+  }
+
+  // Reset buzz state when question changes or goes back to board
+  if (phase === 'board' || !activeQuestion) hasBuzzed = false;
+  if (phase === 'question') {
+    const alreadyBuzzed = buzzOrder && buzzOrder.includes(myId);
+    if (!alreadyBuzzed) hasBuzzed = false;
+  }
+
+  if (phase === 'lobby') { showScreen('wait-screen'); document.getElementById('wait-msg').textContent = 'Waiting for game to start...'; return; }
+  if (phase === 'board') { showScreen('wait-screen'); document.getElementById('wait-msg').textContent = 'Waiting for a question...'; return; }
+
+  // Buzz screen
+  if ((phase === 'question' || phase === 'judging') && currentJudging !== myId) {
+    showScreen('buzz-screen');
+    const catName = categories && activeQuestion ? categories[activeQuestion.catIdx]?.name : '';
+    document.getElementById('buzz-category').textContent = catName;
+    document.getElementById('buzz-value').textContent = activeQuestion ? `$${activeQuestion.value}` : '';
+    const qEl = document.getElementById('buzz-question');
+    if (activeQuestion?.revealed) { qEl.textContent = activeQuestion.q; qEl.classList.remove('hidden'); }
+    else { qEl.textContent = 'Question coming...'; qEl.classList.add('hidden'); }
+    const btn = document.getElementById('buzz-btn');
+    const ansEl = document.getElementById('answer-reveal');
+    if (activeQuestion?.answerRevealed) {
+      ansEl.textContent = `✓ ${activeQuestion.a}`; ansEl.classList.add('show');
+    } else { ansEl.classList.remove('show'); }
+    if (buzzOrder && buzzOrder.includes(myId)) {
+      btn.classList.add('buzzed');
+      btn.querySelector('.buzz-label').textContent = 'BUZZED!';
+      btn.querySelector('.buzz-icon').textContent = '🔔';
+    } else if (phase === 'question') {
+      btn.classList.remove('buzzed');
+      btn.querySelector('.buzz-label').textContent = 'BUZZ!';
+      btn.querySelector('.buzz-icon').textContent = '⚡';
+    }
+    return;
+  }
+
+  // Judging screen (it's me being judged)
+  if (currentJudging === myId) {
+    showScreen('judge-screen');
+    document.getElementById('judge-q').textContent = activeQuestion ? activeQuestion.q : '';
+    const ansEl = document.getElementById('judge-answer');
+    const resultEl = document.getElementById('judge-result');
+    if (activeQuestion?.answerRevealed) {
+      ansEl.textContent = `Answer: ${activeQuestion.a}`; ansEl.classList.add('show');
+    } else { ansEl.classList.remove('show'); }
+    // flash result
+    if (phase === 'board' && me) {
+      // back to board = resolved
+    }
+    resultEl.className = '';
+  }
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+connect();
+</script>
+</body>
+</html>
